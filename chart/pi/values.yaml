@@ -43,6 +43,9 @@ settings:
     defaultModel: ""
     defaultThinkingLevel: medium
     enableAnalytics: false
+    # Skill-Verzeichnisse. /opt/pi/skills enthält die Skills aus dem Ordner skills/ im Repo.
+    skills:
+      - /opt/pi/skills
 
 # Optionaler Inhalt für <agent-dir>/AGENTS.md (globale Anweisungen an pi).
 agentsMd: ""
