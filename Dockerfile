@@ -19,6 +19,9 @@ ENV HOME=/home/node \
     PI_CODING_AGENT_DIR=/home/node/.pi/agent \
     PI_SKIP_VERSION_CHECK=1
 
+# Skills aus dem Repo, eingebunden über "skills" in settings.json
+COPY skills/ /opt/pi/skills/
+
 RUN mkdir -p /workspace "${PI_CODING_AGENT_DIR}" \
  && chown -R node:node /workspace /home/node
 

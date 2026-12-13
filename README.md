@@ -70,6 +70,29 @@ Hat jemand im Pod `/login llama.cpp` ausgeführt, steht die URL in `auth.json` u
 
 `PI_OFFLINE=1` nicht setzen: Die Variable blockiert auch das Laden der Modellliste vom llama.cpp-Router.
 
+## Skills
+
+Der Ordner [skills/](skills/) enthält [Skills](https://docs.pi.dev/latest/skills) für pi. Jeder Skill ist
+ein Unterordner mit einer `SKILL.md`, die im Frontmatter `name` und `description` angibt. Das Dockerfile
+kopiert den Ordner nach `/opt/pi/skills`, und das Chart trägt diesen Pfad unter `skills` in `settings.json`
+ein.
+
+Mitgeliefert ist der Beispiel-Skill [umgebung](skills/umgebung/SKILL.md). Er liest Betriebssystem,
+pi-Version, Arbeitsverzeichnis und den Status des llama.cpp-Servers aus. pi lädt ihn selbst, wenn eine
+Frage dazu passt, oder ausdrücklich mit `/skill:umgebung`. Der Skill braucht ein Modell, das Tool-Calls
+beherrscht.
+
+Neuer Skill:
+
+```bash
+mkdir skills/mein-skill
+$EDITOR skills/mein-skill/SKILL.md   # Frontmatter: name: mein-skill, description: ...
+docker build -t ghcr.io/wlanboy/pi:1.10.0 .
+```
+
+Ohne Chart, also bei `docker run`, fehlt der Eintrag in `settings.json`. Dann den Pfad beim Start angeben:
+`pi --skill /opt/pi/skills`.
+
 ## Speicher und Konfiguration
 
 | Pfad im Pod | Inhalt | Volume |

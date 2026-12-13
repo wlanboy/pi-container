@@ -9,3 +9,4 @@ LICENSE
 .vscode/
 .idea/
 node_modules/
+!skills/**/*.md
