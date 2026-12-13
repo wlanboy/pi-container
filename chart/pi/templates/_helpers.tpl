@@ -54,3 +54,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "pi.hasLlamaSecret" -}}
 {{- if or .Values.llamacpp.existingSecret .Values.llamacpp.apiKey }}true{{- end }}
 {{- end }}
+
+{{/* baseUrl ohne abschließendes / und ohne /v1 */}}
+{{- define "pi.llamaBaseUrl" -}}
+{{- .Values.llamacpp.baseUrl | trimSuffix "/" | trimSuffix "/v1" }}
+{{- end }}

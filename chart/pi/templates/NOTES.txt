@@ -1,0 +1,17 @@
+pi läuft als Pod im Leerlauf. Interaktiv starten:
+
+  kubectl -n {{ .Release.Namespace }} exec -it deploy/{{ include "pi.fullname" . }} -- pi
+
+Einmaliger Auftrag im Print-Mode:
+
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "pi.fullname" . }} -- pi -p "..."
+
+llama.cpp-Server: {{ include "pi.llamaBaseUrl" . }}
+Erreichbarkeit prüfen:
+
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "pi.fullname" . }} -- curl -fsS {{ include "pi.llamaBaseUrl" . }}/health
+{{- if not (or .Values.llamacpp.models .Values.settings.content.defaultModel) }}
+
+Hinweis: llamacpp.models ist leer. Modell in der TUI mit /model auswählen oder
+die ID aus {{ include "pi.llamaBaseUrl" . }}/v1/models in llamacpp.models eintragen.
+{{- end }}

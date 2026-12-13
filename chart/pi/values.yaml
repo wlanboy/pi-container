@@ -1,0 +1,104 @@
+image:
+  repository: ghcr.io/wlanboy/pi
+  tag: ""            # leer = .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Externer llama.cpp-Server.
+llamacpp:
+  # Basis-URL ohne /v1, z. B. http://llama.example.internal:8080
+  # Landet in LLAMA_BASE_URL und, mit angehängtem /v1, in der models.json.
+  baseUrl: "http://llama.example.internal:8080"
+  # API-Key passend zu `llama-server --api-key`. Leer lassen, wenn der Server keinen verlangt.
+  apiKey: ""
+  # Alternativ ein vorhandenes Secret verwenden (hat Vorrang vor apiKey).
+  existingSecret: ""
+  existingSecretKey: LLAMA_API_KEY
+
+  # Provider-ID, unter der die Modelle in pi erscheinen (models.json).
+  providerId: llamacpp
+  providerName: "llama.cpp (remote)"
+  # Modelle, die der Server anbietet. Die id muss exakt dem Feld "id" aus
+  # GET <baseUrl>/v1/models entsprechen. Ist die Liste leer, wird keine models.json
+  # erzeugt. Dann bleibt nur der eingebaute Provider "llama.cpp" für den Router-Modus
+  # von `llama serve`; Modellauswahl in der TUI mit /model bzw. /llama.
+  models: []
+  #  - id: "/models/LFM2.5-1.2B-Instruct-Q8_0.gguf"
+  #    name: "LFM2.5-1.2B"
+  #    contextWindow: 8192
+  #    maxTokens: 2048
+  #    reasoning: false
+
+# Inhalt von <agent-dir>/settings.json. Ein Init-Container kopiert die Datei bei jedem
+# Pod-Start in das Agent-Verzeichnis. Änderungen, die pi zur Laufzeit dort speichert,
+# gehen beim nächsten Neustart verloren, wenn overwrite=true ist.
+settings:
+  overwrite: true
+  content:
+    # Leer = automatisch: llamacpp.providerId und das erste Modell aus llamacpp.models.
+    defaultProvider: ""
+    defaultModel: ""
+    defaultThinkingLevel: medium
+    enableAnalytics: false
+
+# Optionaler Inhalt für <agent-dir>/AGENTS.md (globale Anweisungen an pi).
+agentsMd: ""
+
+# Zusätzliche Umgebungsvariablen, z. B. HTTPS_PROXY.
+# Achtung: PI_OFFLINE=1 verhindert auch, dass pi die Modellliste vom llama.cpp-Router lädt.
+env: []
+extraEnvFrom: []
+
+persistence:
+  # Arbeitsverzeichnis /workspace
+  workspace:
+    enabled: true
+    existingClaim: ""
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 10Gi
+  # Agent-Verzeichnis (~/.pi/agent): Sessions, auth.json, installierte Pakete
+  agent:
+    enabled: true
+    existingClaim: ""
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 1Gi
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

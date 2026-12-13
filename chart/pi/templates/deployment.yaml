@@ -1,0 +1,135 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pi.fullname" . }}
+  labels:
+    {{- include "pi.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # RWO-Volumes: alter Pod muss weg sein, bevor der neue startet.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pi.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "pi.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "pi.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountToken }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        - name: seed-config
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              mkdir -p "$PI_CODING_AGENT_DIR"
+              # models.json kommt immer aus den Values, settings.json und AGENTS.md
+              # nur bei overwrite=true oder wenn noch keine Datei existiert.
+              if [ -f /config/models.json ]; then
+                cp /config/models.json "$PI_CODING_AGENT_DIR/models.json"
+              else
+                rm -f "$PI_CODING_AGENT_DIR/models.json"
+              fi
+              for f in settings.json AGENTS.md; do
+                [ -f "/config/$f" ] || continue
+                if [ "{{ .Values.settings.overwrite }}" = "true" ] || [ ! -f "$PI_CODING_AGENT_DIR/$f" ]; then
+                  cp "/config/$f" "$PI_CODING_AGENT_DIR/$f"
+                fi
+              done
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: agent
+              mountPath: /home/node/.pi
+      containers:
+        - name: pi
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # pi ist ein interaktives CLI ohne Netzwerk-Port. Der Container wartet,
+          # gestartet wird pi per: kubectl exec -it deploy/<name> -- pi
+          command: ["/usr/bin/tini", "--"]
+          args: ["sleep", "infinity"]
+          stdin: true
+          tty: true
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: LLAMA_BASE_URL
+              value: {{ include "pi.llamaBaseUrl" . | quote }}
+            {{- if include "pi.hasLlamaSecret" . }}
+            - name: LLAMA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pi.llamaSecretName" . }}
+                  key: {{ include "pi.llamaSecretKey" . }}
+            {{- end }}
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: home
+              mountPath: /home/node
+            - name: agent
+              mountPath: /home/node/.pi
+            - name: workspace
+              mountPath: /workspace
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "pi.fullname" . }}
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        {{- range $name, $p := dict "workspace" .Values.persistence.workspace "agent" .Values.persistence.agent }}
+        - name: {{ $name }}
+          {{- if $p.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ $p.existingClaim | default (printf "%s-%s" (include "pi.fullname" $) $name) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

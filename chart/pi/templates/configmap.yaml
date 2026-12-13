@@ -1,0 +1,35 @@
+{{- $llama := .Values.llamacpp }}
+{{- $settings := dict "$schema" "https://pi.dev/schemas/settings.schema.json" }}
+{{- if $llama.models }}
+{{- $_ := set $settings "defaultProvider" $llama.providerId }}
+{{- $_ := set $settings "defaultModel" (index $llama.models 0).id }}
+{{- end }}
+{{- range $k, $v := .Values.settings.content }}
+{{- if and (not (kindIs "invalid" $v)) (or (not (kindIs "string" $v)) $v) }}
+{{- $_ := set $settings $k $v }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pi.fullname" . }}
+  labels:
+    {{- include "pi.labels" . | nindent 4 }}
+data:
+  settings.json: |
+    {{- toPrettyJson $settings | nindent 4 }}
+  {{- if $llama.models }}
+  {{- $provider := dict
+        "name" $llama.providerName
+        "baseUrl" (printf "%s/v1" (include "pi.llamaBaseUrl" .))
+        "api" "openai-completions"
+        "apiKey" (ternary "$LLAMA_API_KEY" "none" (eq (include "pi.hasLlamaSecret" .) "true"))
+        "models" $llama.models }}
+  {{- $models := dict "$schema" "https://pi.dev/schemas/models.schema.json" "providers" (dict $llama.providerId $provider) }}
+  models.json: |
+    {{- toPrettyJson $models | nindent 4 }}
+  {{- end }}
+  {{- with .Values.agentsMd }}
+  AGENTS.md: |
+    {{- . | nindent 4 }}
+  {{- end }}
