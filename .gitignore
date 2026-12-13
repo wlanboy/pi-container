@@ -1,0 +1,27 @@
+# Secrets und lokale Umgebungen
+.env
+.env.*
+*.pem
+*.key
+
+# Lokale Helm-Overrides mit echten Werten
+values.local.yaml
+*.local.yaml
+
+# Helm-Artefakte
+chart/*/charts/
+chart/*/Chart.lock
+*.tgz
+
+# pi-Agent-Daten bei lokalen Testläufen
+.pi/
+workspace/
+
+# Node
+node_modules/
+
+# Editoren und OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

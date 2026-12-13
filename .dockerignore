@@ -1,0 +1,11 @@
+.git
+.gitignore
+.dockerignore
+chart/
+*.md
+LICENSE
+.env
+.env.*
+.vscode/
+.idea/
+node_modules/
