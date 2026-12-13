@@ -14,16 +14,45 @@ docker build -t ghcr.io/wlanboy/pi:1.10.0 .
 docker build --build-arg PI_VERSION=1.10.0 -t ghcr.io/wlanboy/pi:1.10.0 .
 ```
 
-Lokal gegen einen llama.cpp-Server auf dem Host:
+Für einen llama.cpp-Server auf dem Host muss der Server auf der Docker-Bridge lauschen, zum Beispiel mit
+`llama-server --host 172.17.0.1 --port 8080 -m <modell>.gguf`. Der Container erreicht den Host dann über
+`host.docker.internal`.
+
+Ein `llama-server` mit festem Modell braucht eine `models.json`. Der eingebaute Provider `llama.cpp` zeigt
+nur Modelle aus dem Router-Modus von `llama serve` an (siehe unten), ohne `models.json` meldet pi deshalb
+„No models available“. Eine Vorlage liegt in [local/models.json](local/models.json). Darin müssen `id` und
+`contextWindow` zum eigenen Server passen, die Werte stehen in `GET <server>/v1/models`.
 
 ```bash
-docker run --rm -it --network host \
+PI_REPO=~/git/pi-container
+docker run --rm -it \
+  --add-host=host.docker.internal:host-gateway \
+  -e COLORTERM \
   -v "$PWD:/workspace" -v pi-agent:/home/node/.pi \
-  -e LLAMA_BASE_URL=http://127.0.0.1:8080 \
-  ghcr.io/wlanboy/pi:1.10.0
+  --mount type=bind,src="$PI_REPO/local/models.json",dst=/home/node/.pi/agent/models.json,readonly \
+  --mount type=bind,src="$PI_REPO/skills",dst=/opt/pi/skills,readonly \
+  ghcr.io/wlanboy/pi:1.10.0 pi --skill /opt/pi/skills
 ```
 
-Ohne `models.json` sieht pi dabei nur den eingebauten Provider `llama.cpp` (siehe unten).
+`-e COLORTERM` reicht den Wert des Host-Terminals durch, meist `truecolor`. Fehlt die Variable im
+Container, erkennt pi kein Truecolor und rechnet die Farben auf 256 Farben herunter. Bleibt die Anzeige
+trotzdem grob, erzwingt `-e PI_TRUE_COLOR=1` Truecolor.
+
+`--mount` bricht ab, wenn die Quelle fehlt, etwa weil `PI_REPO` in der aktuellen Shell nicht gesetzt ist.
+`-v` würde stattdessen ein leeres Verzeichnis anlegen, und pi meldet dann `EISDIR` für die `models.json`.
+
+Die Skills aus `skills/` liegen schon im Image unter `/opt/pi/skills`. Im Helm-Chart trägt die
+`settings.json` den Pfad ein, beim `docker run` übernimmt das `--skill /opt/pi/skills`. Der Mount von
+`$PI_REPO/skills` ist optional und überdeckt die Skills im Image mit dem aktuellen Stand aus dem Repo, so
+dass Änderungen an Skills ohne neuen Build wirken.
+
+Lauscht llama-server nur auf `127.0.0.1`, braucht der Container `--network host`, und in der `models.json`
+muss `http://127.0.0.1:8080/v1` als `baseUrl` stehen. Dann erreichen pi und jeder Befehl, den das Modell
+ausführt, alle Dienste, die auf dem Host an `127.0.0.1` gebunden sind, also auch Datenbanken oder
+Dev-Server.
+
+Für den Router-Modus von `llama serve` entfällt die `models.json`. Stattdessen setzt
+`-e LLAMA_BASE_URL=http://host.docker.internal:9931` den eingebauten Provider auf den Server.
 
 ## Deployment mit Helm
 
@@ -51,6 +80,9 @@ helm upgrade --install pi chart/pi -n pi --create-namespace -f my-values.yaml
 kubectl -n pi exec -it deploy/pi -- pi
 kubectl -n pi exec deploy/pi -- pi -p "Fasse die README zusammen"
 ```
+
+`kubectl exec` gibt `COLORTERM` nicht an den Pod weiter. Das Chart setzt deshalb `PI_TRUE_COLOR=1` unter
+`env`, damit pi Truecolor statt 256 Farben ausgibt. Für ein Terminal ohne Truecolor kommt dort `"0"` hin.
 
 ## Wie pi den Server findet
 
@@ -118,5 +150,16 @@ ServiceAccount-Token.
 pi führt Shell-Befehle mit den Rechten des Containers aus. Alles, was der Pod erreichen kann (Netzwerk,
 gemountete Volumes, Umgebungsvariablen), kann auch das Modell erreichen. Das Chart bringt keine
 NetworkPolicy mit. Eine eigene Policy, die nur den llama.cpp-Server und die nötigen Paketquellen freigibt,
-begrenzt den Netzwerkzugriff des Pods. Siehe auch
-[Security](https://docs.pi.dev/latest/security).
+begrenzt den Netzwerkzugriff des Pods.
+
+`LLAMA_API_KEY` steht als Umgebungsvariable im Container. Jeder Prozess dort kann ihn lesen, auch Befehle,
+die das Modell ausführt. Der Key sollte deshalb nur für den llama.cpp-Server gelten und für nichts anderes.
+
+Die Sessions im Agent-Verzeichnis enthalten den kompletten Verlauf, also auch Zugangsdaten, die pi gelesen
+oder ausgegeben hat. Vor dem Export oder der Weitergabe einer Session den Inhalt prüfen.
+
+pi schreibt direkt in `/workspace`. Ein Git-Repo dort oder ein Snapshot des Volumes vor größeren Aufgaben
+macht Änderungen nachvollziehbar und lässt sich zurückrollen.
+
+Siehe auch [Security](https://docs.pi.dev/latest/security) und
+[Containerization](https://docs.pi.dev/latest/containerization).

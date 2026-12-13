@@ -1,0 +1,20 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "llamacpp": {
+      "name": "llama.cpp (lokal)",
+      "baseUrl": "http://host.docker.internal:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "none",
+      "models": [
+        {
+          "id": "/home/samuel/.lmstudio/models/lmstudio-community/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0.gguf",
+          "name": "LFM2.5-1.2B",
+          "contextWindow": 8192,
+          "maxTokens": 2048,
+          "reasoning": false
+        }
+      ]
+    }
+  }
+}

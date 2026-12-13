@@ -52,7 +52,11 @@ agentsMd: ""
 
 # Zusätzliche Umgebungsvariablen, z. B. HTTPS_PROXY.
 # Achtung: PI_OFFLINE=1 verhindert auch, dass pi die Modellliste vom llama.cpp-Router lädt.
-env: []
+env:
+  # kubectl exec gibt COLORTERM nicht weiter. Ohne diese Variable rechnet pi die Farben auf
+  # 256 Farben herunter. Für Terminals ohne Truecolor auf "0" oder "auto" setzen.
+  - name: PI_TRUE_COLOR
+    value: "1"
 extraEnvFrom: []
 
 persistence:
