@@ -1,0 +1,15 @@
+# Lokaler llama-server auf diesem Rechner.
+# Werte aus GET http://127.0.0.1:8080/v1/models und /props:
+#   Modell LFM2.5-1.2B-Instruct-Q8_0, n_ctx 8192, kein API-Key.
+#
+# helm upgrade --install pi chart/pi -n pi --create-namespace -f chart/pi/local-values.yaml
+llamacpp:
+  baseUrl: "http://127.0.0.1:8080"
+  apiKey: ""
+  providerName: "llama.cpp (lokal)"
+  models:
+    - id: "/home/samuel/.lmstudio/models/lmstudio-community/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0.gguf"
+      name: "LFM2.5-1.2B"
+      contextWindow: 8192
+      maxTokens: 2048
+      reasoning: false
