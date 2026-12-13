@@ -2,6 +2,7 @@
 .gitignore
 .dockerignore
 chart/
+local/
 *.md
 LICENSE
 .env
