@@ -8,7 +8,7 @@
       "apiKey": "none",
       "models": [
         {
-          "id": "/home/samuel/.lmstudio/models/lmstudio-community/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0.gguf",
+          "id": "/models/LFM2.5-1.2B-Instruct-Q8_0.gguf",
           "name": "LFM2.5-1.2B",
           "contextWindow": 8192,
           "maxTokens": 2048,

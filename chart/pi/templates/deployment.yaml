@@ -47,11 +47,13 @@ spec:
               mkdir -p "$PI_CODING_AGENT_DIR"
               # models.json kommt immer aus den Values, settings.json und AGENTS.md
               # nur bei overwrite=true oder wenn noch keine Datei existiert.
+              # Fehlt models.json oder AGENTS.md in den Values, wird die Datei entfernt.
               if [ -f /config/models.json ]; then
                 cp /config/models.json "$PI_CODING_AGENT_DIR/models.json"
               else
                 rm -f "$PI_CODING_AGENT_DIR/models.json"
               fi
+              [ -f /config/AGENTS.md ] || rm -f "$PI_CODING_AGENT_DIR/AGENTS.md"
               for f in settings.json AGENTS.md; do
                 [ -f "/config/$f" ] || continue
                 if [ "{{ .Values.settings.overwrite }}" = "true" ] || [ ! -f "$PI_CODING_AGENT_DIR/$f" ]; then

@@ -48,6 +48,7 @@ settings:
       - /opt/pi/skills
 
 # Inhalt für <agent-dir>/AGENTS.md (globale Anweisungen an pi). Gleicher Text wie local/AGENTS.md.
+# Leer = keine AGENTS.md, eine vorhandene Datei wird beim nächsten Start entfernt.
 # Kleine Modelle fragen sonst nach Dateiinhalten, statt sie aus /workspace zu lesen.
 agentsMd: |
   # Arbeitsumgebung

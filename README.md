@@ -37,8 +37,10 @@ docker run --rm -it \
 
 [local/AGENTS.md](local/AGENTS.md) sagt pi, dass das Projekt in `/workspace` liegt und dass es Dateien
 selbst lesen soll, statt nach ihrem Inhalt zu fragen. Im Helm-Chart steht derselbe Text in `agentsMd`.
-Sehr kleine Modelle ignorieren die Anweisung trotzdem. In einem Test hat LFM2.5-1.2B weiter nach dem
-Dockerfile gefragt, Qwen3.5-2B und gemma-4-E2B haben es selbst gelesen und erklärt.
+Der Mount ist optional, pi läuft auch ohne die Datei. Eine `AGENTS.md` im Projekt selbst ersetzt die Datei nicht,
+pi lädt beide. Das Modell muss Tool-Calls beherrschen, sonst kann es die Dateien nicht lesen. Sehr kleine
+Modelle ignorieren die Anweisung trotzdem. In einem Test hat LFM2.5-1.2B weiter nach dem Dockerfile
+gefragt, Qwen3.5-2B und gemma-4-E2B haben es selbst gelesen und erklärt.
 
 `-e COLORTERM` reicht den Wert des Host-Terminals durch, meist `truecolor`. Fehlt die Variable im
 Container, erkennt pi kein Truecolor und rechnet die Farben auf 256 Farben herunter. Bleibt die Anzeige
@@ -46,6 +48,15 @@ trotzdem grob, erzwingt `-e PI_TRUE_COLOR=1` Truecolor.
 
 `--mount` bricht ab, wenn die Quelle fehlt, etwa weil `PI_REPO` in der aktuellen Shell nicht gesetzt ist.
 `-v` würde stattdessen ein leeres Verzeichnis anlegen, und pi meldet dann `EISDIR` für die `models.json`.
+
+Für jedes `--mount`-Ziel im Volume `pi-agent` legt Docker eine leere Datei an, die root gehört. Diese
+Dateien bleiben im Volume, auch wenn spätere Starts ohne den Mount laufen. pi läuft als UID 1000 und kann
+sie nicht löschen. Wer danach ohne `models.json` arbeiten will, etwa im Router-Modus (siehe unten), räumt
+das Volume vorher auf:
+
+```bash
+docker run --rm -u 0 -v pi-agent:/data alpine rm -f /data/agent/models.json /data/agent/AGENTS.md
+```
 
 Die Skills aus `skills/` liegen schon im Image unter `/opt/pi/skills`. Im Helm-Chart trägt die
 `settings.json` den Pfad ein, beim `docker run` übernimmt das `--skill /opt/pi/skills`. Der Mount von
@@ -58,7 +69,8 @@ ausführt, alle Dienste, die auf dem Host an `127.0.0.1` gebunden sind, also auc
 Dev-Server.
 
 Für den Router-Modus von `llama serve` entfällt die `models.json`. Stattdessen setzt
-`-e LLAMA_BASE_URL=http://host.docker.internal:9931` den eingebauten Provider auf den Server.
+`-e LLAMA_BASE_URL=http://host.docker.internal:9931` den eingebauten Provider auf den Server. Lag vorher
+eine `models.json` per Mount im Volume, bleibt dort eine leere Datei zurück, siehe oben.
 
 ## Deployment mit Helm
 
@@ -144,6 +156,7 @@ Beide PVCs tragen `helm.sh/resource-policy: keep` und bleiben bei `helm uninstal
 Ein Init-Container kopiert bei jedem Start die Dateien aus der ConfigMap in das Agent-Verzeichnis:
 
 - `models.json` wird immer aus den Values geschrieben und gelöscht, wenn `llamacpp.models` leer ist.
+- `AGENTS.md` wird gelöscht, wenn `agentsMd` leer ist.
 - `settings.json` und `AGENTS.md` werden mit `settings.overwrite: true` (Standard) bei jedem Start
   überschrieben. Was pi zur Laufzeit dort ändert, geht beim Neustart verloren. Mit `false` werden die Dateien
   nur angelegt, wenn sie fehlen.
