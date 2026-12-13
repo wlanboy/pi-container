@@ -32,7 +32,7 @@ llamacpp:
   #    maxTokens: 2048
   #    reasoning: false
 
-# Inhalt von <agent-dir>/settings.json. Ein Init-Container kopiert die Datei bei jedem
+# Inhalt von <agent-dir>/settings.json, entspricht container/settings.json für docker run. Ein Init-Container kopiert die Datei bei jedem
 # Pod-Start in das Agent-Verzeichnis. Änderungen, die pi zur Laufzeit dort speichert,
 # gehen beim nächsten Neustart verloren, wenn overwrite=true ist.
 settings:
@@ -43,9 +43,20 @@ settings:
     defaultModel: ""
     defaultThinkingLevel: medium
     enableAnalytics: false
+    # "light/nachtschicht": eingebautes light-Theme auf hellem, nachtschicht auf dunklem
+    # Terminal. "system" übernimmt stattdessen die Farben des Terminals.
+    theme: light/nachtschicht
+    # Abstand zwischen Rahmen und Text im Eingabefeld, 0 bis 3 Zeichen.
+    editorPaddingX: 1
+    terminal:
+      # Fortschrittsanzeige im Terminal-Tab (OSC 9;4), solange pi arbeitet.
+      showTerminalProgress: true
     # Skill-Verzeichnisse. /opt/pi/skills enthält die Skills aus dem Ordner skills/ im Repo.
     skills:
       - /opt/pi/skills
+    # Theme-Verzeichnisse. /opt/pi/themes enthält die Themes aus dem Ordner themes/ im Repo.
+    themes:
+      - /opt/pi/themes
 
 # Inhalt für <agent-dir>/AGENTS.md (globale Anweisungen an pi). Gleicher Text wie local/AGENTS.md.
 # Leer = keine AGENTS.md, eine vorhandene Datei wird beim nächsten Start entfernt.

@@ -7,26 +7,47 @@ LABEL org.opencontainers.image.title="pi" \
       org.opencontainers.image.description="pi coding agent (https://pi.dev) im Container" \
       org.opencontainers.image.version="${PI_VERSION}"
 
+# Werkzeuge für die Shell im Container und für Befehle, die das Modell ausführt.
+# Debian benennt bat und fd um (batcat, fdfind), die Links stellen die üblichen Namen her.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends bash ca-certificates git ripgrep tini curl \
- && rm -rf /var/lib/apt/lists/*
+ && apt-get install -y --no-install-recommends \
+      bash ca-certificates curl git ripgrep tini \
+      bat fd-find fzf jq less nano procps tree \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -s /usr/bin/batcat /usr/local/bin/bat \
+ && ln -s /usr/bin/fdfind /usr/local/bin/fd
 
 RUN npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}" \
  && npm cache clean --force
 
 # Das Basis-Image bringt den User "node" (UID/GID 1000) mit.
+# EDITOR öffnet pi für den externen Editor, LESS=-R lässt Farben in less durch.
 ENV HOME=/home/node \
     PI_CODING_AGENT_DIR=/home/node/.pi/agent \
-    PI_SKIP_VERSION_CHECK=1
+    PI_SKIP_VERSION_CHECK=1 \
+    LANG=C.UTF-8 \
+    EDITOR=nano \
+    PAGER=less \
+    LESS=-R
 
-# Skills aus dem Repo, eingebunden über "skills" in settings.json
+# Prompt, Farben und Aliase für interaktive Shells
+COPY container/bash.bashrc /tmp/pi-bashrc
+RUN cat /tmp/pi-bashrc >> /etc/bash.bashrc && rm /tmp/pi-bashrc
+
+# Skills und Themes aus dem Repo, eingebunden über "skills" und "themes" in settings.json.
+# Die Default-settings.json legt entrypoint.sh beim ersten docker run an.
 COPY skills/ /opt/pi/skills/
+COPY themes/ /opt/pi/themes/
+COPY container/settings.json /opt/pi/defaults/settings.json
+COPY --chmod=755 container/entrypoint.sh /opt/pi/entrypoint.sh
 
-RUN mkdir -p /workspace "${PI_CODING_AGENT_DIR}" \
+# Die Skel-.bashrc des Basis-Images würde den Prompt aus /etc/bash.bashrc überschreiben.
+RUN rm -f /home/node/.bashrc \
+ && mkdir -p /workspace "${PI_CODING_AGENT_DIR}" \
  && chown -R node:node /workspace /home/node
 
 USER 1000:1000
 WORKDIR /workspace
 
-ENTRYPOINT ["/usr/bin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/opt/pi/entrypoint.sh"]
 CMD ["pi"]

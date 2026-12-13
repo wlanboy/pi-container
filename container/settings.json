@@ -1,0 +1,12 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultThinkingLevel": "medium",
+  "enableAnalytics": false,
+  "theme": "light/nachtschicht",
+  "editorPaddingX": 1,
+  "terminal": {
+    "showTerminalProgress": true
+  },
+  "skills": ["/opt/pi/skills"],
+  "themes": ["/opt/pi/themes"]
+}

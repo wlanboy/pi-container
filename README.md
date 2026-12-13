@@ -32,7 +32,7 @@ docker run --rm -it \
   --mount type=bind,src="$PI_REPO/local/models.json",dst=/home/node/.pi/agent/models.json,readonly \
   --mount type=bind,src="$PI_REPO/local/AGENTS.md",dst=/home/node/.pi/agent/AGENTS.md,readonly \
   --mount type=bind,src="$PI_REPO/skills",dst=/opt/pi/skills,readonly \
-  ghcr.io/wlanboy/pi:1.10.0 pi --skill /opt/pi/skills
+  ghcr.io/wlanboy/pi:1.10.0
 ```
 
 [local/AGENTS.md](local/AGENTS.md) sagt pi, dass das Projekt in `/workspace` liegt und dass es Dateien
@@ -58,10 +58,19 @@ das Volume vorher auf:
 docker run --rm -u 0 -v pi-agent:/data alpine rm -f /data/agent/models.json /data/agent/AGENTS.md
 ```
 
-Die Skills aus `skills/` liegen schon im Image unter `/opt/pi/skills`. Im Helm-Chart trägt die
-`settings.json` den Pfad ein, beim `docker run` übernimmt das `--skill /opt/pi/skills`. Der Mount von
-`$PI_REPO/skills` ist optional und überdeckt die Skills im Image mit dem aktuellen Stand aus dem Repo, so
-dass Änderungen an Skills ohne neuen Build wirken.
+Gibt es noch keine `settings.json` im Agent-Verzeichnis, kopiert das Entrypoint-Skript beim Start
+[container/settings.json](container/settings.json) dorthin. Die Datei trägt Skills, Themes und die
+Anzeigeoptionen ein (siehe [Terminal und Shell](#terminal-und-shell)). Eine vorhandene `settings.json`
+bleibt unverändert, weil pi zur Laufzeit selbst hineinschreibt. Ein Volume, das schon vor dieser Version
+benutzt wurde, bekommt die neuen Einstellungen deshalb erst, wenn die alte Datei weg ist:
+
+```bash
+docker run --rm -u 0 -v pi-agent:/data alpine rm -f /data/agent/settings.json
+```
+
+Die Skills aus `skills/` liegen schon im Image unter `/opt/pi/skills`. Der Mount von `$PI_REPO/skills` ist
+optional und überdeckt die Skills im Image mit dem aktuellen Stand aus dem Repo. So wirken Änderungen an
+Skills ohne neuen Build.
 
 Lauscht llama-server nur auf `127.0.0.1`, braucht der Container `--network host`, und in der `models.json`
 muss `http://127.0.0.1:8080/v1` als `baseUrl` stehen. Dann erreichen pi und jeder Befehl, den das Modell
@@ -140,8 +149,38 @@ $EDITOR skills/mein-skill/SKILL.md   # Frontmatter: name: mein-skill, descriptio
 docker build -t ghcr.io/wlanboy/pi:1.10.0 .
 ```
 
-Ohne Chart, also bei `docker run`, fehlt der Eintrag in `settings.json`. Dann den Pfad beim Start angeben:
-`pi --skill /opt/pi/skills`.
+Bei `docker run` trägt die Default-`settings.json` aus dem Image den Pfad ein. Bei einer älteren
+`settings.json` im Volume fehlt er, dann hilft `pi --skill /opt/pi/skills` beim Start.
+
+## Terminal und Shell
+
+pi nutzt das Theme `light/nachtschicht`. Auf einem hellen Terminal zeigt pi das eingebaute Theme `light`,
+auf einem dunklen das mitgelieferte [nachtschicht](themes/nachtschicht.json) mit Petrol als Akzentfarbe
+und Bernstein für Überschriften. `/settings` wechselt das Theme für die laufende Installation,
+`pi --use-theme system` nur für einen Start. Mit `system` übernimmt pi die Farben des Terminals.
+
+Eigene Themes kommen als JSON-Datei nach [themes/](themes/), der Dateiname entspricht dem Feld `name`. Das
+Dockerfile kopiert den Ordner nach `/opt/pi/themes`, die `settings.json` trägt ihn unter `themes` ein.
+Format und Farbrollen beschreibt die [Theme-Doku](https://docs.pi.dev/latest/themes).
+
+Die `settings.json` setzt außerdem zwei Anzeigeoptionen:
+
+- `editorPaddingX: 1` lässt im Eingabefeld ein Zeichen Abstand zum Rahmen.
+- `terminal.showTerminalProgress: true` zeigt im Terminal-Tab an, dass pi gerade arbeitet.
+  Das Terminal muss dafür OSC 9;4 unterstützen, zum Beispiel Windows Terminal.
+
+Im Helm-Chart stehen die Werte unter `settings.content`, bei `docker run` in
+[container/settings.json](container/settings.json).
+
+Eine Shell im Container (`kubectl -n pi exec -it deploy/pi -- bash` oder `docker run ... bash`) hat einen
+farbigen Prompt mit Arbeitsverzeichnis und Git-Branch sowie die Aliase `ll`, `ls`, `grep` und `tree` mit
+Farben. Die Einstellungen stehen in [container/bash.bashrc](container/bash.bashrc), das Dockerfile hängt sie
+an `/etc/bash.bashrc` an. Die Befehle, die pi ausführt, laufen in einer nicht interaktiven Shell und
+bekommen davon nichts mit.
+
+Zusätzlich zu `git`, `rg` und `curl` enthält das Image `bat`, `fd`, `fzf`, `jq`, `less`, `nano`, `ps` und
+`tree`. Das Modell kann sie ebenfalls benutzen. `EDITOR=nano` gilt auch für den externen Editor von pi,
+`LANG=C.UTF-8` sorgt für Umlaute in Shell und Werkzeugen.
 
 ## Speicher und Konfiguration
 
