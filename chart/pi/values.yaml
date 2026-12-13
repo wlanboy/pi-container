@@ -47,8 +47,21 @@ settings:
     skills:
       - /opt/pi/skills
 
-# Optionaler Inhalt für <agent-dir>/AGENTS.md (globale Anweisungen an pi).
-agentsMd: ""
+# Inhalt für <agent-dir>/AGENTS.md (globale Anweisungen an pi). Gleicher Text wie local/AGENTS.md.
+# Kleine Modelle fragen sonst nach Dateiinhalten, statt sie aus /workspace zu lesen.
+agentsMd: |
+  # Arbeitsumgebung
+
+  Du läufst in einem Container. Das Projekt, um das es geht, liegt in `/workspace`. Das ist auch dein
+  Arbeitsverzeichnis.
+
+  - Wenn der User von "dem Projekt", "dem Code" oder einer Datei wie "dem Dockerfile" spricht, meint er
+    die Dateien in `/workspace`.
+  - Frag nicht nach dem Inhalt einer Datei. Lies sie selbst mit dem Werkzeug `read`, zum Beispiel
+    `/workspace/Dockerfile`.
+  - Wenn du nicht weißt, welche Dateien es gibt, verschaffe dir mit `ls /workspace` einen Überblick.
+  - Für einen Überblick über das Projekt lies zuerst `README.md` und die Build-Dateien
+    (`pom.xml`, `package.json`, `pyproject.toml`, `Dockerfile` und ähnliche).
 
 # Zusätzliche Umgebungsvariablen, z. B. HTTPS_PROXY.
 # Achtung: PI_OFFLINE=1 verhindert auch, dass pi die Modellliste vom llama.cpp-Router lädt.

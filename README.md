@@ -30,9 +30,15 @@ docker run --rm -it \
   -e COLORTERM \
   -v "$PWD:/workspace" -v pi-agent:/home/node/.pi \
   --mount type=bind,src="$PI_REPO/local/models.json",dst=/home/node/.pi/agent/models.json,readonly \
+  --mount type=bind,src="$PI_REPO/local/AGENTS.md",dst=/home/node/.pi/agent/AGENTS.md,readonly \
   --mount type=bind,src="$PI_REPO/skills",dst=/opt/pi/skills,readonly \
   ghcr.io/wlanboy/pi:1.10.0 pi --skill /opt/pi/skills
 ```
+
+[local/AGENTS.md](local/AGENTS.md) sagt pi, dass das Projekt in `/workspace` liegt und dass es Dateien
+selbst lesen soll, statt nach ihrem Inhalt zu fragen. Im Helm-Chart steht derselbe Text in `agentsMd`.
+Sehr kleine Modelle ignorieren die Anweisung trotzdem. In einem Test hat LFM2.5-1.2B weiter nach dem
+Dockerfile gefragt, Qwen3.5-2B und gemma-4-E2B haben es selbst gelesen und erklärt.
 
 `-e COLORTERM` reicht den Wert des Host-Terminals durch, meist `truecolor`. Fehlt die Variable im
 Container, erkennt pi kein Truecolor und rechnet die Farben auf 256 Farben herunter. Bleibt die Anzeige
