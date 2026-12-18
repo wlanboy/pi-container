@@ -88,6 +88,18 @@ spec:
                   name: {{ include "pi.llamaSecretName" . }}
                   key: {{ include "pi.llamaSecretKey" . }}
             {{- end }}
+            {{- with .Values.git.userName }}
+            - name: GIT_AUTHOR_NAME
+              value: {{ . | quote }}
+            - name: GIT_COMMITTER_NAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.git.userEmail }}
+            - name: GIT_AUTHOR_EMAIL
+              value: {{ . | quote }}
+            - name: GIT_COMMITTER_EMAIL
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

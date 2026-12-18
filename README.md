@@ -179,7 +179,14 @@ an `/etc/bash.bashrc` an. Die Befehle, die pi ausführt, laufen in einer nicht i
 bekommen davon nichts mit.
 
 Zusätzlich zu `git`, `rg` und `curl` enthält das Image `bat`, `fd`, `fzf`, `jq`, `less`, `nano`, `ps` und
-`tree`. Das Modell kann sie ebenfalls benutzen. `EDITOR=nano` gilt auch für den externen Editor von pi,
+`tree`. Das Modell kann sie ebenfalls benutzen.
+
+Für Commits braucht git Name und E-Mail. `start.sh` übernimmt `user.name` und `user.email` aus der
+Git-Konfiguration des Hosts und setzt damit `GIT_AUTHOR_*` und `GIT_COMMITTER_*`. Bei `docker run` geht
+das von Hand mit `-e GIT_AUTHOR_NAME=... -e GIT_COMMITTER_NAME=...` und den passenden `*_EMAIL`-Variablen,
+im Helm-Chart über `git.userName` und `git.userEmail`. Das Image trägt `/workspace` als `safe.directory`
+ein. Deshalb funktioniert git auch dann, wenn der Projektordner nicht UID 1000 gehört. Zugangsdaten für
+`git push` bringt der Container nicht mit. `EDITOR=nano` gilt auch für den externen Editor von pi,
 `LANG=C.UTF-8` sorgt für Umlaute in Shell und Werkzeugen.
 
 ## Speicher und Konfiguration

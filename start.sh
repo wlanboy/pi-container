@@ -43,10 +43,20 @@ while true; do
 done
 workdir="${dirs[$((choice - 1))]}"
 
+# Git-Identität vom Host, damit Commits im Container Name und E-Mail haben.
+git_env=()
+for key in name email; do
+  val="$(git -C "$workdir" config "user.$key" || true)"
+  [[ -n "$val" ]] || continue
+  KEY="${key^^}"
+  git_env+=(-e "GIT_AUTHOR_$KEY=$val" -e "GIT_COMMITTER_$KEY=$val")
+done
+
 echo "Starte pi für $workdir"
 exec docker run --rm -it \
   --add-host=host.docker.internal:host-gateway \
   -e COLORTERM \
+  "${git_env[@]}" \
   -v "$workdir:/workspace" -v pi-agent:/home/node/.pi \
   --mount type=bind,src="$PI_REPO/local/models.json",dst=/home/node/.pi/agent/models.json,readonly \
   --mount type=bind,src="$PI_REPO/local/AGENTS.md",dst=/home/node/.pi/agent/AGENTS.md,readonly \

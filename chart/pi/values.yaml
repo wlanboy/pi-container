@@ -75,6 +75,12 @@ agentsMd: |
   - Für einen Überblick über das Projekt lies zuerst `README.md` und die Build-Dateien
     (`pom.xml`, `package.json`, `pyproject.toml`, `Dockerfile` und ähnliche).
 
+# Git-Identität für Commits im Container. Landet in GIT_AUTHOR_* und GIT_COMMITTER_*.
+# Leer = nicht gesetzt, git verweigert dann Commits.
+git:
+  userName: ""
+  userEmail: ""
+
 # Zusätzliche Umgebungsvariablen, z. B. HTTPS_PROXY.
 # Achtung: PI_OFFLINE=1 verhindert auch, dass pi die Modellliste vom llama.cpp-Router lädt.
 env:

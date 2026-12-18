@@ -43,8 +43,11 @@ COPY themes/ /opt/pi/themes/
 COPY container/settings.json /opt/pi/defaults/settings.json
 COPY --chmod=755 container/entrypoint.sh /opt/pi/entrypoint.sh
 
+# /workspace gehört je nach Host oder PVC nicht UID 1000. Ohne safe.directory
+# verweigert git dort jeden Befehl mit "dubious ownership".
 # Die Skel-.bashrc des Basis-Images würde den Prompt aus /etc/bash.bashrc überschreiben.
 RUN rm -f /home/node/.bashrc \
+ && git config --system safe.directory /workspace \
  && mkdir -p /workspace "${PI_CODING_AGENT_DIR}" \
  && chown -R node:node /workspace /home/node
 
