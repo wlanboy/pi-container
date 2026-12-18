@@ -9,10 +9,12 @@ LABEL org.opencontainers.image.title="pi" \
 
 # Werkzeuge für die Shell im Container und für Befehle, die das Modell ausführt.
 # Debian benennt bat und fd um (batcat, fdfind), die Links stellen die üblichen Namen her.
+# yq ist in bookworm der Python-Wrapper um jq (jq-Syntax) und zieht python3 mit.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       bash ca-certificates curl git ripgrep tini \
       bat fd-find fzf jq less nano procps tree \
+      diffutils file poppler-utils shellcheck tar unzip yq \
  && rm -rf /var/lib/apt/lists/* \
  && ln -s /usr/bin/batcat /usr/local/bin/bat \
  && ln -s /usr/bin/fdfind /usr/local/bin/fd
