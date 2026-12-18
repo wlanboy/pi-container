@@ -36,11 +36,9 @@ ENV HOME=/home/node \
 COPY container/bash.bashrc /tmp/pi-bashrc
 RUN cat /tmp/pi-bashrc >> /etc/bash.bashrc && rm /tmp/pi-bashrc
 
-# Skills und Themes aus dem Repo, eingebunden über "skills" und "themes" in settings.json.
-# Die Default-settings.json legt entrypoint.sh beim ersten docker run an.
-COPY skills/ /opt/pi/skills/
-COPY themes/ /opt/pi/themes/
-COPY container/settings.json /opt/pi/defaults/settings.json
+# Skills, Prompt-Vorlagen, Themes und die Default-settings.json sind nicht im Image. docker run
+# bindet sie aus dem Repo ein, das Helm-Chart aus einer ConfigMap. Die Verzeichnisse unter /opt/pi
+# sind nur die Mount-Ziele.
 COPY --chmod=755 container/entrypoint.sh /opt/pi/entrypoint.sh
 
 # /workspace gehört je nach Host oder PVC nicht UID 1000. Ohne safe.directory
@@ -48,8 +46,9 @@ COPY --chmod=755 container/entrypoint.sh /opt/pi/entrypoint.sh
 # Die Skel-.bashrc des Basis-Images würde den Prompt aus /etc/bash.bashrc überschreiben.
 RUN rm -f /home/node/.bashrc \
  && git config --system safe.directory /workspace \
- && mkdir -p /workspace "${PI_CODING_AGENT_DIR}" \
- && chown -R node:node /workspace /home/node
+ && mkdir -p /opt/pi/skills /opt/pi/prompts /opt/pi/themes /opt/pi/defaults \
+ && mkdir -p /workspace /reviews "${PI_CODING_AGENT_DIR}" \
+ && chown -R node:node /workspace /reviews /home/node
 
 USER 1000:1000
 WORKDIR /workspace

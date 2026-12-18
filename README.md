@@ -29,11 +29,32 @@ docker run --rm -it \
   --add-host=host.docker.internal:host-gateway \
   -e COLORTERM \
   -v "$PWD:/workspace" -v pi-agent:/home/node/.pi \
+  -v "$PI_REPO/reviews:/reviews" -e PI_PROJECT="$(basename "$PWD")" \
   --mount type=bind,src="$PI_REPO/local/models.json",dst=/home/node/.pi/agent/models.json,readonly \
   --mount type=bind,src="$PI_REPO/local/AGENTS.md",dst=/home/node/.pi/agent/AGENTS.md,readonly \
   --mount type=bind,src="$PI_REPO/skills",dst=/opt/pi/skills,readonly \
+  --mount type=bind,src="$PI_REPO/prompts",dst=/opt/pi/prompts,readonly \
+  --mount type=bind,src="$PI_REPO/themes",dst=/opt/pi/themes,readonly \
+  --mount type=bind,src="$PI_REPO/container/settings.json",dst=/opt/pi/defaults/settings.json,readonly \
   ghcr.io/wlanboy/pi:1.10.0
 ```
+
+[start.sh](start.sh) führt diesen `docker run` mit allen Mounts aus. Das Skript fragt nach einem
+Basisordner (Standard `~/git`), listet dessen Unterordner nach Änderungsdatum und startet den Container für
+den gewählten Ordner:
+
+```bash
+./start.sh                                # pi interaktiv
+./start.sh -p review-sicherheit main      # Vorlage aus prompts/ einmal ausführen, dann beenden
+./start.sh -p                             # Vorlage aus einer Liste wählen, Argumente werden abgefragt
+./start.sh bash                           # Shell statt pi
+```
+
+Mit `-p` (oder `--prompt`) läuft pi im Print-Mode (`pi --print "/review-sicherheit main"`). pi zeigt dabei
+keine Zwischenschritte, nur am Ende die Antwort. Ein unbekannter Vorlagenname bricht mit einer Liste der
+vorhandenen Vorlagen ab. Argumente mit Leerzeichen setzt `start.sh` für pi in Anführungszeichen. Wer
+dieselbe Vorlage in der TUI starten und danach nachfragen will, ruft `./start.sh pi "/review-sicherheit main"`
+auf.
 
 [local/AGENTS.md](local/AGENTS.md) sagt pi, dass das Projekt in `/workspace` liegt und dass es Dateien
 selbst lesen soll, statt nach ihrem Inhalt zu fragen. Im Helm-Chart steht derselbe Text in `agentsMd`.
@@ -58,8 +79,9 @@ das Volume vorher auf:
 docker run --rm -u 0 -v pi-agent:/data alpine rm -f /data/agent/models.json /data/agent/AGENTS.md
 ```
 
-Gibt es noch keine `settings.json` im Agent-Verzeichnis, kopiert das Entrypoint-Skript beim Start
-[container/settings.json](container/settings.json) dorthin. Die Datei trägt Skills, Themes und die
+Gibt es noch keine `settings.json` im Agent-Verzeichnis, kopiert das Entrypoint-Skript beim Start die
+eingebundene Vorlage [container/settings.json](container/settings.json) dorthin. Ohne diesen Mount legt es
+keine Datei an. Die Datei trägt Skills, Themes und die
 Anzeigeoptionen ein (siehe [Terminal und Shell](#terminal-und-shell)). Eine vorhandene `settings.json`
 bleibt unverändert, weil pi zur Laufzeit selbst hineinschreibt. Ein Volume, das schon vor dieser Version
 benutzt wurde, bekommt die neuen Einstellungen deshalb erst, wenn die alte Datei weg ist:
@@ -68,9 +90,9 @@ benutzt wurde, bekommt die neuen Einstellungen deshalb erst, wenn die alte Datei
 docker run --rm -u 0 -v pi-agent:/data alpine rm -f /data/agent/settings.json
 ```
 
-Die Skills aus `skills/` liegen schon im Image unter `/opt/pi/skills`. Der Mount von `$PI_REPO/skills` ist
-optional und überdeckt die Skills im Image mit dem aktuellen Stand aus dem Repo. So wirken Änderungen an
-Skills ohne neuen Build.
+Das Image enthält keine Markdown- und JSON-Dateien. Skills, Prompt-Vorlagen, Themes und die
+`settings.json`-Vorlage bindet `docker run` aus dem Repo unter `/opt/pi` ein. Ohne die Mounts startet pi
+trotzdem, nur ohne diese Dateien. Änderungen daran wirken beim nächsten Start ohne neuen Build.
 
 Lauscht llama-server nur auf `127.0.0.1`, braucht der Container `--network host`, und in der `models.json`
 muss `http://127.0.0.1:8080/v1` als `baseUrl` stehen. Dann erreichen pi und jeder Befehl, den das Modell
@@ -111,6 +133,12 @@ kubectl -n pi exec deploy/pi -- pi -p "Fasse die README zusammen"
 `kubectl exec` gibt `COLORTERM` nicht an den Pod weiter. Das Chart setzt deshalb `PI_TRUE_COLOR=1` unter
 `env`, damit pi Truecolor statt 256 Farben ausgibt. Für ein Terminal ohne Truecolor kommt dort `"0"` hin.
 
+Skills, Prompt-Vorlagen und Themes kommen aus der ConfigMap `<release>-resources`. Das Deployment hängt sie
+unter `/opt/pi/skills`, `/opt/pi/prompts` und `/opt/pi/themes` ein. Die Inhalte liest Helm aus
+`chart/pi/files/`. Dort liegen Symlinks auf `skills/`, `prompts/` und `themes/` im Repo, deshalb meldet Helm
+bei jedem Aufruf `found symbolic link in path`. `helm package` legt die Dateien selbst ins Chart-Archiv.
+Eine ConfigMap fasst höchstens 1 MiB.
+
 ## Wie pi den Server findet
 
 Das Chart konfiguriert zwei Wege:
@@ -132,9 +160,9 @@ Hat jemand im Pod `/login llama.cpp` ausgeführt, steht die URL in `auth.json` u
 ## Skills
 
 Der Ordner [skills/](skills/) enthält [Skills](https://docs.pi.dev/latest/skills) für pi. Jeder Skill ist
-ein Unterordner mit einer `SKILL.md`, die im Frontmatter `name` und `description` angibt. Das Dockerfile
-kopiert den Ordner nach `/opt/pi/skills`, und das Chart trägt diesen Pfad unter `skills` in `settings.json`
-ein.
+ein Unterordner mit einer `SKILL.md`, die im Frontmatter `name` und `description` angibt. `docker run`
+bindet den Ordner unter `/opt/pi/skills` ein, das Chart über die ConfigMap `<release>-resources` (siehe
+[Deployment mit Helm](#deployment-mit-helm)). `settings.json` trägt den Pfad unter `skills` ein.
 
 Mitgeliefert ist der Beispiel-Skill [umgebung](skills/umgebung/SKILL.md). Er liest Betriebssystem,
 pi-Version, Arbeitsverzeichnis und den Status des llama.cpp-Servers aus. pi lädt ihn selbst, wenn eine
@@ -146,11 +174,56 @@ Neuer Skill:
 ```bash
 mkdir skills/mein-skill
 $EDITOR skills/mein-skill/SKILL.md   # Frontmatter: name: mein-skill, description: ...
-docker build -t ghcr.io/wlanboy/pi:1.10.0 .
 ```
 
-Bei `docker run` trägt die Default-`settings.json` aus dem Image den Pfad ein. Bei einer älteren
+Bei `docker run` wirkt der neue Skill beim nächsten Start, im Chart nach `helm upgrade`. Die
+`settings.json`-Vorlage trägt den Pfad ein. Bei einer älteren
 `settings.json` im Volume fehlt er, dann hilft `pi --skill /opt/pi/skills` beim Start.
+
+## Code-Review
+
+Der Ordner [prompts/](prompts/) enthält [Prompt-Vorlagen](https://docs.pi.dev/latest/prompt-templates)
+für zwei Arten von Review:
+
+| Befehl | Schwerpunkt |
+|---|---|
+| `/review-qualitaet [basis]` | Korrektheit, Fehlerbehandlung, Lesbarkeit, Wartbarkeit, Tests |
+| `/review-sicherheit [basis]` | Injection, Eingaben, Zugriff, Geheimnisse, Kryptografie, Container |
+
+Ohne Argument prüft pi die gestagten und nicht gestagten Änderungen gegenüber `HEAD`, dazu neue,
+unversionierte Dateien. Gibt es keine Änderungen, prüft es den letzten Commit. Mit einer Basis wie
+`/review-sicherheit main` oder `/review-qualitaet HEAD~3` prüft es alles seit dem gemeinsamen Vorfahren
+mit dieser Basis, einschließlich der Änderungen, die noch nicht committet sind. pi ändert dabei keine
+Dateien in `/workspace` und gibt die Befunde nach Schwere sortiert aus.
+
+Zusätzlich schreibt pi das Ergebnis als Markdown nach `/reviews/<projekt>/<JJJJ-MM-TT-HHMM>-<art>.md`, zum
+Beispiel `/reviews/mein-service/2026-12-18-1530-sicherheit.md`. Am Anfang der Datei stehen Projekt, Datum,
+Basis und Commit. Den Projektnamen liest pi aus der Umgebungsvariable `PI_PROJECT`, ohne sie heißt der
+Ordner `workspace`. Den Dateinamen ermittelt ein Shell-Befehl in der Vorlage, schreiben muss ihn das Modell
+mit dem Werkzeug `write`. Ein Modell, das Anweisungen schlecht befolgt, lässt diesen Schritt
+möglicherweise aus.
+
+`start.sh` setzt `PI_PROJECT` auf den Namen des gewählten Ordners und bindet `/reviews` aus dem Ordner
+`reviews/` im Repo ein. Der Ordner steht in `.gitignore`. Ein anderes Ziel setzt die Umgebungsvariable
+`PI_REVIEWS`, entweder ein Host-Pfad (`PI_REVIEWS=~/reviews ./start.sh`) oder der Name eines
+Docker-Volumes (`PI_REVIEWS=pi-reviews ./start.sh`). Einen fehlenden Host-Ordner legt `start.sh` selbst an,
+sonst würde Docker ihn als root anlegen, und pi dürfte nicht hineinschreiben. Im Helm-Chart liegt
+`/reviews` auf der PVC `<release>-reviews` (`persistence.reviews`). `PI_PROJECT` steht dort unter `env` und
+ist auf `workspace` voreingestellt.
+
+So kommen die Dateien aus dem Pod auf den eigenen Rechner:
+
+```bash
+mkdir -p reviews && kubectl -n pi exec deploy/pi -- tar cf - -C /reviews . | tar xf - -C reviews
+```
+
+Das Projekt in `/workspace` muss ein Git-Repo sein. Ein Review braucht deutlich mehr Kontext als eine
+einfache Frage. Mit 8192 Tokens passen nur kleine Diffs hinein, das Modell sollte für Reviews mindestens
+32k Tokens Kontext haben.
+
+`docker run` bindet den Ordner unter `/opt/pi/prompts` ein, das Chart über die ConfigMap. `settings.json`
+trägt den Pfad unter `prompts` ein. Eine ältere `settings.json` im Volume kennt den Pfad nicht. Dann hilft `pi --prompt-template /opt/pi/prompts` beim
+Start.
 
 ## Terminal und Shell
 
@@ -159,8 +232,9 @@ auf einem dunklen das mitgelieferte [nachtschicht](themes/nachtschicht.json) mit
 und Bernstein für Überschriften. `/settings` wechselt das Theme für die laufende Installation,
 `pi --use-theme system` nur für einen Start. Mit `system` übernimmt pi die Farben des Terminals.
 
-Eigene Themes kommen als JSON-Datei nach [themes/](themes/), der Dateiname entspricht dem Feld `name`. Das
-Dockerfile kopiert den Ordner nach `/opt/pi/themes`, die `settings.json` trägt ihn unter `themes` ein.
+Eigene Themes kommen als JSON-Datei nach [themes/](themes/), der Dateiname entspricht dem Feld `name`. `docker
+run` bindet den Ordner unter `/opt/pi/themes` ein, das Chart über die ConfigMap. Die `settings.json` trägt
+ihn unter `themes` ein.
 Format und Farbrollen beschreibt die [Theme-Doku](https://docs.pi.dev/latest/themes).
 
 Die `settings.json` setzt außerdem zwei Anzeigeoptionen:
@@ -195,9 +269,10 @@ ein. Deshalb funktioniert git auch dann, wenn der Projektordner nicht UID 1000 g
 |---|---|---|
 | `/workspace` | Arbeitsverzeichnis | PVC `<release>-workspace` |
 | `/home/node/.pi/agent` | `settings.json`, `models.json`, `auth.json`, Sessions | PVC `<release>-agent` |
+| `/reviews` | Gespeicherte Reviews | PVC `<release>-reviews` |
 | `/home/node`, `/tmp` | Rest des Home-Verzeichnisses, temporäre Dateien | `emptyDir` |
 
-Beide PVCs tragen `helm.sh/resource-policy: keep` und bleiben bei `helm uninstall` erhalten.
+Alle drei PVCs tragen `helm.sh/resource-policy: keep` und bleiben bei `helm uninstall` erhalten.
 
 Ein Init-Container kopiert bei jedem Start die Dateien aus der ConfigMap in das Agent-Verzeichnis:
 

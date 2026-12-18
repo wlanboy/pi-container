@@ -25,3 +25,6 @@ node_modules/
 .idea/
 *.swp
 .DS_Store
+
+# Gespeicherte Reviews aus start.sh
+reviews/
