@@ -8,5 +8,6 @@
     "showTerminalProgress": true
   },
   "skills": ["/opt/pi/skills"],
+  "prompts": ["/opt/pi/prompts"],
   "themes": ["/opt/pi/themes"]
 }

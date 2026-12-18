@@ -54,6 +54,9 @@ settings:
     # Skill-Verzeichnisse. /opt/pi/skills enthält die Skills aus dem Ordner skills/ im Repo.
     skills:
       - /opt/pi/skills
+    # Prompt-Vorlagen (/review-qualitaet, /review-sicherheit) aus dem Ordner prompts/ im Repo.
+    prompts:
+      - /opt/pi/prompts
     # Theme-Verzeichnisse. /opt/pi/themes enthält die Themes aus dem Ordner themes/ im Repo.
     themes:
       - /opt/pi/themes
@@ -88,6 +91,9 @@ env:
   # 256 Farben herunter. Für Terminals ohne Truecolor auf "0" oder "auto" setzen.
   - name: PI_TRUE_COLOR
     value: "1"
+  # Unterordner in /reviews für gespeicherte Reviews.
+  - name: PI_PROJECT
+    value: workspace
 extraEnvFrom: []
 
 persistence:
@@ -98,6 +104,13 @@ persistence:
     storageClass: ""
     accessMode: ReadWriteOnce
     size: 10Gi
+  # Gespeicherte Reviews von /review-qualitaet und /review-sicherheit (/reviews)
+  reviews:
+    enabled: true
+    existingClaim: ""
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 1Gi
   # Agent-Verzeichnis (~/.pi/agent): Sessions, auth.json, installierte Pakete
   agent:
     enabled: true

@@ -16,6 +16,7 @@ spec:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/resources: {{ include (print $.Template.BasePath "/configmap-resources.yaml") . | sha256sum }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -116,9 +117,31 @@ spec:
               mountPath: /home/node/.pi
             - name: workspace
               mountPath: /workspace
+            - name: reviews
+              mountPath: /reviews
             - name: tmp
               mountPath: /tmp
+            {{- range list "skills" "prompts" "themes" }}
+            - name: {{ . }}
+              mountPath: /opt/pi/{{ . }}
+              readOnly: true
+            {{- end }}
       volumes:
+        {{- range $dir := list "skills" "prompts" "themes" }}
+        {{- $files := $.Files.Glob (printf "files/%s/**" $dir) }}
+        - name: {{ $dir }}
+          {{- if $files }}
+          configMap:
+            name: {{ include "pi.fullname" $ }}-resources
+            items:
+              {{- range $path, $_ := $files }}
+              - key: {{ trimPrefix "files/" $path | replace "/" "__" }}
+                path: {{ trimPrefix (printf "files/%s/" $dir) $path }}
+              {{- end }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
         - name: config
           configMap:
             name: {{ include "pi.fullname" . }}
@@ -126,7 +149,7 @@ spec:
           emptyDir: {}
         - name: tmp
           emptyDir: {}
-        {{- range $name, $p := dict "workspace" .Values.persistence.workspace "agent" .Values.persistence.agent }}
+        {{- range $name, $p := .Values.persistence }}
         - name: {{ $name }}
           {{- if $p.enabled }}
           persistentVolumeClaim:

@@ -1,4 +1,4 @@
-{{- range $name, $p := dict "workspace" .Values.persistence.workspace "agent" .Values.persistence.agent }}
+{{- range $name, $p := .Values.persistence }}
 {{- if and $p.enabled (not $p.existingClaim) }}
 ---
 apiVersion: v1

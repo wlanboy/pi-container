@@ -1,0 +1,15 @@
+{{- /*
+Skills, Prompt-Vorlagen und Themes aus files/ (Symlinks auf skills/, prompts/ und themes/ im Repo).
+ConfigMap-Keys dürfen kein "/" enthalten, deshalb steht "__" für den Pfadtrenner. Das Deployment
+baut daraus mit "items" wieder die Verzeichnisstruktur unter /opt/pi auf.
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pi.fullname" . }}-resources
+  labels:
+    {{- include "pi.labels" . | nindent 4 }}
+data:
+  {{- range $path, $_ := .Files.Glob "files/**" }}
+  {{ trimPrefix "files/" $path | replace "/" "__" }}: {{ $.Files.Get $path | quote }}
+  {{- end }}
